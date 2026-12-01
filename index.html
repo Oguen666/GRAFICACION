@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Simulador de Cohete - Babylon.js</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="renderCanvas"></canvas>
+
+    <button id="btnReset" title="Reiniciar Simulación">R</button>
+    <div id="uiContainer">
+      <!-- Taller de Construcción por Nodos (Cuadrícula 5x3) -->
+      <div id="builderPanel">
+        <p class="panel-title">1. Pieza a Colocar:</p>
+        <div id="partPalette">
+          <button class="btn-part active" data-part="CYLINDER">Cilindro</button>
+          <button class="btn-part" data-part="NOSE">Punta</button>
+          <button class="btn-part" data-part="ENGINE">Motor</button>
+          <button class="btn-part" data-part="FIN">Alerón</button>
+          <button class="btn-part btn-erase" data-part="ERASE">Borrar</button>
+        </div>
+
+        <p class="panel-title" style="margin-top: 8px;">2. Cuadrícula de Ensamblaje (5 Niveles):</p>
+        <div class="grid-header">
+          <span>Nivel</span>
+          <span>Izq</span>
+          <span>Centro</span>
+          <span>Der</span>
+        </div>
+        <div id="assemblyGrid"></div>
+      </div>
+
+      <!-- Control de Empuje y Telemetría con Fatiga Estructural -->
+      <button id="btnLaunch">Mantener para Despegar</button>
+      <div id="telemetry">
+        <p id="altText">Altitud: 0.0 m</p>
+        <p id="velText">Velocidad: 0.0 m/s</p>
+        <p id="massText">Masa: 0.0 kg | Empuje: 0 N</p>
+        <div class="fatigue-container">
+          <div class="fatigue-header">
+            <span id="fatigueText">Fatiga Estructural: 0%</span>
+            <span id="statusBadge" class="status-ok">ESTABLE</span>
+          </div>
+          <div class="fatigue-bar-bg">
+            <div id="fatigueBarFill" class="fatigue-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
