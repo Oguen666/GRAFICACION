@@ -10,6 +10,7 @@ import {
   Color3,
   Texture,
   CubeTexture,
+  DynamicTexture,
   PhotoDome,
   SceneLoader,
   PhysicsAggregate,
@@ -27,6 +28,7 @@ export class SceneView {
 
     this._setupCameraAndLights();
     this._setupSkybox();
+    this._setupSpaceAndNebula();
     this._buildEnvironment();
     this._loadEnvironmentModels();
 
@@ -75,6 +77,51 @@ export class SceneView {
     */
   }
 
+  _setupSpaceAndNebula() {
+    // Fondo espacial improvisado: una caja enorme con estrellas simples que
+    // envuelve al skybox principal y sigue a la camara para no salirse nunca.
+    const starTexture = new DynamicTexture('textura_estrellas', { width: 512, height: 512 }, this.scene, false);
+    const ctx = starTexture.getContext();
+    ctx.fillStyle = '#03030a';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 350; i++) {
+      const x = Math.random() * 512;
+      const y = Math.random() * 512;
+      const r = Math.random() * 1.5 + 0.3;
+      ctx.fillStyle = `rgba(255,255,255,${0.35 + Math.random() * 0.65})`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    starTexture.update(false);
+
+    const spaceMat = new StandardMaterial('matEspacio', this.scene);
+    spaceMat.backFaceCulling = false;
+    spaceMat.disableLighting = true;
+    spaceMat.diffuseColor = new Color3(0, 0, 0);
+    spaceMat.specularColor = new Color3(0, 0, 0);
+    // OJO: el shader SUMA emissiveColor + emissiveTexture. Si emissiveColor es
+    // blanco, todo se ve blanco. Debe ser negro para que solo se vea la textura.
+    spaceMat.emissiveColor = new Color3(0, 0, 0);
+    spaceMat.emissiveTexture = starTexture;
+
+    const spaceBox = MeshBuilder.CreateBox('espacio_exterior', { size: 6000 }, this.scene);
+    spaceBox.material = spaceMat;
+    spaceBox.isPickable = false;
+    spaceBox.infiniteDistance = true;
+
+    // Neblina improvisada: se activa solo al cruzar el borde de la atmosfera (y ~ 500)
+    this.scene.fogMode = Scene.FOGMODE_EXP2;
+    this.scene.fogColor = new Color3(0.45, 0.6, 0.85);
+    this.scene.fogDensity = 0;
+
+    this.scene.onBeforeRenderObservable.add(() => {
+      const camY = this.camera.position.y;
+      const cercania = Math.max(0, 1 - Math.abs(camY - 520) / 160);
+      this.scene.fogDensity = 0.00025 * cercania;
+    });
+  }
+
   _buildEnvironment() {
     // Suelo base amplio (200x200) bajo el nivel del terreno 3D para fusionarse con el horizonte
     const ground = MeshBuilder.CreateGround('suelo_plataforma', { width: 200, height: 200 }, this.scene);
@@ -86,8 +133,10 @@ export class SceneView {
 
     new PhysicsAggregate(ground, PhysicsShapeType.BOX, { mass: 0, restitution: 0.2 }, this.scene);
 
-    // Soporte físico en Y=0 para sostener el cohete mientras cargan los modelos .glb asíncronamente
-    const launchBase = MeshBuilder.CreateBox('soporte_despegue', { width: 2, depth: 2, height: 0.1 }, this.scene);
+    // Soporte físico invisible en Y=0. Es la única colisión de la base de despegue:
+    // la plataforma .glb queda solo visual (ver _loadEnvironmentModels) y este cajón
+    // sostiene cualquier diseño, incluso ocupando las 3 columnas de la matriz.
+    const launchBase = MeshBuilder.CreateBox('soporte_despegue', { width: 3.2, depth: 3.2, height: 0.1 }, this.scene);
     launchBase.position.y = -0.05;
     launchBase.isVisible = false;
     new PhysicsAggregate(launchBase, PhysicsShapeType.BOX, { mass: 0, restitution: 0.1, friction: 0.6 }, this.scene);
@@ -103,7 +152,7 @@ export class SceneView {
    */
   async loadModel(fileName, position = Vector3.Zero(), scale = 1, withCollision = true, color = null) {
     try {
-      const result = await SceneLoader.ImportMeshAsync('', '/models/', fileName, this.scene);
+      const result = await SceneLoader.ImportMeshAsync('', import.meta.env.BASE_URL + 'models/', fileName, this.scene);
       const rootMesh = result.meshes[0]; // Nodo contenedor principal del .glb
 
       rootMesh.position = position;
@@ -117,8 +166,8 @@ export class SceneView {
           if (color && mesh.material) {
             if ('albedoColor' in mesh.material) {
               mesh.material.albedoColor = color;
-              mesh.material.metallic = 0.2;
-              mesh.material.roughness = 0.8;
+              mesh.material.metallic = 0;
+              mesh.material.roughness = 1;
             } else if ('diffuseColor' in mesh.material) {
               mesh.material.diffuseColor = color;
             }
@@ -143,14 +192,14 @@ export class SceneView {
       new Vector3(0, -1.35, 0),
       1,
       true,
-      new Color3(0.38, 0.33, 0.27)
+      new Color3(0.18, 0.42, 0.12)
     );
 
     await this.loadModel(
       'Plataforma de despegue.glb',
       new Vector3(-0.672, -0.025, -1.436),
       new Vector3(0.028, 0.025, 0.025),
-      true,
+      false, // Solo visual: su colisión chocaba con los diseños que ocupan toda la matriz
       new Color3(0.65, 0.68, 0.72)
     );
   }
@@ -160,10 +209,13 @@ export class SceneView {
   }
 
   resetCamera(targetMesh) {
+    // Fijamos el objetivo sin dejar que Babylon recalcule la orbita desde la
+    // posicion actual (la altura donde volo el cohete), y luego aplicamos los
+    // angulos/radio iniciales para que la camara vuelva a su sitio.
+    this.camera.setTarget(targetMesh, false, false, true);
     this.camera.alpha = -Math.PI / 2;
     this.camera.beta = Math.PI / 3;
     this.camera.radius = 15;
-    this.camera.setTarget(targetMesh);
   }
 
   enableInspector() {
