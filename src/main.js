@@ -18,7 +18,6 @@ async function main() {
 
   // Configuración final y arranque
   sceneView.setCameraTarget(rocketModel.body);
-  sceneView.enableInspector();
   sceneView.startRenderLoop();
 }
 

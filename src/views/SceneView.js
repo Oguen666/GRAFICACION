@@ -218,12 +218,6 @@ export class SceneView {
     this.camera.radius = 15;
   }
 
-  enableInspector() {
-    import('@babylonjs/inspector')
-      .then(() => this.scene.debugLayer.show())
-      .catch((err) => console.warn('No se pudo cargar el inspector visual:', err));
-  }
-
   startRenderLoop() {
     this.engine.runRenderLoop(() => {
       this.scene.render();
